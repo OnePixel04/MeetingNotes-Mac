@@ -4,7 +4,11 @@
 
 用 Swift 和 SwiftUI 开发的中文会议记录工具，接入本地语音识别（ASR）。转写无需按分钟付费，也无需把录音上传到云端。需要整理纪要时，可以选本地模型或在线服务。
 
-Apple Silicon · macOS 26+ · 3.1.9 源码版 · Apache 2.0 + Commons Clause 1.0
+Apple Silicon · macOS 26+ · 3.1.9 · Apache 2.0 + Commons Clause 1.0
+
+**[下载会议记录 3.1.9 · DMG（约 4 MB）](https://github.com/OnePixel04/MeetingNotes-Mac/releases/download/v3.1.9/MeetingNotes-3.1.9-arm64.dmg)**　·　[SHA-256 校验文件](https://github.com/OnePixel04/MeetingNotes-Mac/releases/download/v3.1.9/MeetingNotes-3.1.9-arm64.dmg.sha256)
+
+本版仅使用临时签名，未使用 Developer ID 签名，也未经 Apple 公证。首次打开时 macOS 可能拦截。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/transcript-dark.png">
@@ -25,7 +29,16 @@ Apple Silicon · macOS 26+ · 3.1.9 源码版 · Apache 2.0 + Commons Clause 1.0
 
 ## 构建与安装
 
-目前提供源码，需要在 Mac 上编译，暂无可直接安装的公证版。准备好支持 macOS 26 或更高版本 SDK 的 Xcode 工具链和系统普通话语音 Tingting。首次配置建议预留至少 10 GB 空间，录音和纪要模型另计。
+1. 下载 DMG 和校验文件，放在同一文件夹。在该文件夹打开终端，运行 `shasum -a 256 -c MeetingNotes-3.1.9-arm64.dmg.sha256`，确认结果为 `OK`。
+2. 打开 DMG，将「会议记录」拖到 Applications 文件夹。复制完成后推出磁盘映像，从「应用程序」启动。如果已有同名软件，先确认版本并备份资料库。
+3. 如果提示无法验证开发者，仅在确认下载来源、校验通过且信任此软件后，按 [Apple 官方说明](https://support.apple.com/zh-cn/102445) 在「系统设置 → 隐私与安全性」中选择「仍要打开」。如提示文件损坏、含恶意软件或校验失败，请停止安装。
+
+打开 App，选一个空文件夹作为资料库。进入 **设置 → 转写环境**，点「检查环境」，再点「配置 / 修复环境」。首次联网下载独立 Python、运行组件和约 6.6 GB 的模型。建议预留至少 10 GB 空间，录音和纪要模型另计。环境就绪后，可以先试转一段一分钟的录音。
+
+<details>
+<summary>开发者选项 · 从源码构建</summary>
+
+准备好支持 macOS 26 或更高版本 SDK 的 Xcode 工具链和系统普通话语音 Tingting。
 
 在终端运行以下命令。如果已经下载并解压源码，在含有 `build.sh` 的目录执行最后两行即可。
 
@@ -36,7 +49,7 @@ cd MeetingNotes-Mac
 open ".build/会议记录.app"
 ```
 
-打开 App，选一个空文件夹作为资料库。进入 **设置 → 转写环境**，点「检查环境」，再点「配置 / 修复环境」。首次联网下载独立 Python、运行组件和约 6.6 GB 的模型。环境就绪后，建议先用一分钟的测试录音试试。
+</details>
 
 ## 录音与导入
 

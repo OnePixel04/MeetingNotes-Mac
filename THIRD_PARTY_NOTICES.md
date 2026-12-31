@@ -31,3 +31,7 @@
 [依赖版本](Engine/requirements-lock.txt)列出 Python 包及其固定版本。[环境清单](Engine/environment-manifest.json)记录模型、uv 下载地址与 SHA-256 校验值。[模型清单](Engine/model-manifest.json)记录本地模型文件。实际调用见 [worker.py](Engine/worker.py) 和 [lm_summary.py](Engine/lm_summary.py)。
 
 本项目的许可仅覆盖作者有权授权的内容。第三方代码、模型、系统框架与外部服务保留各自的许可、访问条件和商标权利。此仓库不附带模型权重或 FFmpeg 可执行文件。若另行制作含运行环境的离线包，请逐项核对实际分发版本的许可与通知文件，特别是 [FFmpeg 构建选项](https://ffmpeg.org/legal.html) 和各模型卡的适用条款。
+
+## DMG 安装自检语音
+
+3.1.9 的 DMG 使用 [eSpeak NG](https://github.com/espeak-ng/espeak-ng) 1.52 合成项目自写的普通话测试短句，替换本机源码构建时由系统语音生成的样本。安装包仅包含生成的 WAV，不含 eSpeak NG 工具或语音库。
