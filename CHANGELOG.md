@@ -1,5 +1,10 @@
 # 更新记录
 
+## 许可变更 · 应用版本不变
+
+- 自本次提交起，项目原创内容按 Apache License 2.0 附加 Commons Clause 1.0 提供，详见 [LICENSE](LICENSE)。
+- 此前以 MIT 发布的版本保留原授权。最后一个 MIT 提交为 [b831d07](https://github.com/OnePixel04/MeetingNotes-Mac/blob/b831d07f079a6412b7195d6e7320f1eac89220b1/LICENSE)。本次未修改应用代码。
+
 ## 3.1.7 · 首个公开源码版本
 
 - 设置使用独立的 macOS 原生窗口。导入录音时在当前窗口打开表单，录音沿用原有操作方式。

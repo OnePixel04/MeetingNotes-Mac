@@ -4,7 +4,7 @@
 
 用 Swift 和 SwiftUI 开发的中文会议记录工具，接入本地语音识别（ASR）。转写无需按分钟付费，也无需把录音上传到云端。需要整理纪要时，可以选本地模型或在线服务。
 
-Apple Silicon · macOS 26+ · 3.1.7 源码版 · MIT 开源
+Apple Silicon · macOS 26+ · 3.1.7 源码版 · Apache 2.0 + Commons Clause 1.0
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/transcript-dark.png">
@@ -118,4 +118,12 @@ open ".build/会议记录.app"
 
 </details>
 
-项目原创代码采用 [MIT 许可证](LICENSE)。第三方依赖、模型和外部服务适用各自的许可与使用条款。
+## 使用与授权
+
+本项目源码公开。自本次许可变更提交起，OnePixel04 有权授权的原创内容采用 [Apache License 2.0 附加 Commons Clause 1.0](LICENSE)，两部分同时适用。
+
+- **可以免费使用、学习和修改**，包括在公司内部使用。
+- **分发时**请保留适用的版权与归属声明，附上完整许可和 Commons Clause 条款，并在修改过的文件中显著标明改动。
+- **销售限制**适用于向第三方收费或收取其他对价、且价值全部或主要来自本软件功能的产品或服务。例如，换名换图标后出售，或简单封装为收费托管服务，均需另行取得授权。
+
+许可变更前已按 MIT 发布的内容仍适用原授权，包括提交 `b831d07` 中的 3.1.7 源码。此次仅更新许可和说明，历史授权不受影响。第三方依赖、模型和外部服务各自的许可与使用条款保持不变。
