@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>io.github.onepixel04.meetingnotes</string>
+<key>CFBundleName</key><string>会议记录</string>
+<key>CFBundleDevelopmentRegion</key><string>zh_CN</string>
+<key>CFBundleLocalizations</key><array><string>zh-Hans</string><string>en</string></array>
+<key>CFBundleDisplayName</key><string>会议记录</string>
+<key>CFBundleExecutable</key><string>MeetingNotes</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>3.1.7</string>
+<key>CFBundleVersion</key><string>74</string>
+<key>LSMinimumSystemVersion</key><string>26.0</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSPrincipalClass</key><string>NSApplication</string>
+<key>CFBundleIconFile</key><string>AppIcon-Robot.icns</string>
+<key>NSAudioCaptureUsageDescription</key><string>在线会议模式需要录制系统播放的声音，以便将远端发言与麦克风分开转写。不保存屏幕画面。</string>
+<key>NSMicrophoneUsageDescription</key><string>在你点击开始录音后，通过麦克风录制本地音频，供回听和生成逐字稿。</string>
+<key>NSDocumentsFolderUsageDescription</key><string>保存您选择的会议资料库，包括原始录音、逐字稿和会议纪要。</string>
+<key>NSDownloadsFolderUsageDescription</key><string>读取您主动导入的录音文件并复制到会议资料库，保留原文件。</string>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+</dict></plist>
