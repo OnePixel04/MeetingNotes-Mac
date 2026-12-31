@@ -12,9 +12,9 @@ import UniformTypeIdentifiers
     @Published var errorMessage:String?
     @Published var review = ReviewData()
     var reviewReadable = true
-    @Published var ruleEditor:SmartRule? {willSet {if newValue != nil {captureOrigin()}}}
-    @Published var showTasks=false {willSet {if newValue {captureOrigin()}}}
-    @Published var segmentEditor:SegmentRequest? {willSet {if newValue != nil {captureOrigin()}}}
+    @Published var ruleEditor:SmartRule?
+    @Published var showTasks=false
+    @Published var segmentEditor:SegmentRequest?
     @Published var activity = ""
     @Published var summarizing = Set<String>()
     @Published var settings = SummarySettings()
@@ -56,19 +56,17 @@ import UniformTypeIdentifiers
     @Published private(set) var searchMatches:[SearchMatch] = []
     @Published var searchJump:SearchJump?
     @Published var storedFolders:[String] = []
-    @Published var folderEditor:FolderEditorRequest? {willSet {if newValue != nil {captureOrigin()}}}
+    @Published var folderEditor:FolderEditorRequest?
     @Published var folderToDelete:String?
     private var deletingFolder = false
-    @Published var titleEditor:MeetingRecord? {willSet {if newValue != nil {captureOrigin()}}}
-    @Published var tagEditor:MeetingRecord? {willSet {if newValue != nil {captureOrigin()}}}
+    @Published var titleEditor:MeetingRecord?
+    @Published var tagEditor:MeetingRecord?
     private let searchIndex = LibrarySearchIndex()
     private var searchTask:Task<Void,Never>?
-    let panelAnchor=RecorderAnchor()
-    var panelPoint:CGPoint?
     @Published var importPresented=false
-    @Published var namesEditor:MeetingRecord? {willSet {if newValue != nil {captureOrigin()}}}
-    @Published var minutesDraft:String? {willSet {if newValue != nil {captureOrigin()}}}
-    @Published var speakerToRename:SpeakerRenameTarget? {willSet {if newValue != nil {captureOrigin()}}}
+    @Published var namesEditor:MeetingRecord?
+    @Published var minutesDraft:String?
+    @Published var speakerToRename:SpeakerRenameTarget?
     let microphone = Microphone()
     enum RecorderMode {case closed, expanded, compact}
     @Published private(set) var recorderMode:RecorderMode = .closed
@@ -631,12 +629,12 @@ import UniformTypeIdentifiers
         let url = AppPaths.library.appendingPathComponent("设置/app.json")
         if let data = try? Data(contentsOf:url),let settings = try? JSONDecoder().decode(SummarySettings.self,from:data) { self.settings = settings }
     }
-    func saveMinutes(_ text:String) async {
-        guard let job = detail?.record.jobId else { return }
-        do {
-            _ = try await Engine.shared.callRaw("archive_meeting_minutes",["job_id":job,"minutes_markdown":text,"source":"app-edited"])
-            await refresh()
-        } catch { errorMessage = error.localizedDescription }
+    func saveMinutes(_ text:String,job:String?) async throws {
+        guard let job,detail?.record.jobId == job else {
+            throw BridgeFailure(message:"原录音不可用，请先复制保留修改内容。")
+        }
+        _ = try await Engine.shared.callRaw("archive_meeting_minutes",["job_id":job,"minutes_markdown":text,"source":"app-edited"])
+        await refresh()
     }
     func renameRecording(_ original:MeetingRecord, to title:String) async throws {
         let id = original.id
@@ -655,12 +653,11 @@ import UniformTypeIdentifiers
         if selectedId == id { detail = result }
         if !searchText.isEmpty { updateSearch() }
     }
-    func renameSpeakers(_ names:[String:String],title:String) async {
-        guard let id = selectedId else { return }
-        do {
-            let result:MeetingDetail = try await Engine.shared.call("metadata",["archive_id":id,"speaker_names":names,"title":title])
-            detail = result; await refresh()
-        } catch { errorMessage = error.localizedDescription }
+    func renameSpeakers(_ names:[String:String],title:String,archiveId:String) async throws {
+        guard selectedId == archiveId else { throw BridgeFailure(message:"所选录音已经变化，请重新打开编辑。") }
+        let result:MeetingDetail = try await Engine.shared.call("metadata",["archive_id":archiveId,"speaker_names":names,"title":title])
+        if selectedId == archiveId { detail=result }
+        await refresh()
     }
     func renameSpeaker(archiveId:String,key:String,name:String) async throws {
         let result:MeetingDetail = try await Engine.shared.call("metadata",["archive_id":archiveId,"speaker_key":key,"speaker_name":name])

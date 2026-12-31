@@ -70,7 +70,7 @@ struct FolderEditor: View {
                     }
                 }.keyboardShortcut(.defaultAction).disabled(target.isEmpty || sameFolder || saving)
             }
-        }.padding(24).frame(width:440)
+        }.padding(24).frame(width:440).interactiveDismissDisabled(saving)
             .onAppear { folder = request.records.first?.filingFolder ?? "未分类" }
     }
 }
@@ -125,7 +125,7 @@ struct TagEditor: View {
                     }
                 }.keyboardShortcut(.defaultAction).disabled(saving)
             }
-        }.padding(24).frame(width:480).onAppear { tags = record.tags }
+        }.padding(24).frame(width:480).interactiveDismissDisabled(saving).onAppear { tags = record.tags }
     }
 }
 
@@ -133,16 +133,18 @@ struct SearchResultRow: View {
     @EnvironmentObject var store: LibraryStore
     @State private var limit=3
     let match: SearchMatch
+    let chosen: Bool
     var body: some View {
         VStack(alignment:.leading,spacing:5) {
-            highlightSearch(match.record.title,query:store.searchText).font(.system(size:13,weight:.medium)).lineLimit(1)
+            highlightSearch(match.record.title,query:store.searchText,selected:chosen).font(.system(size:13,weight:.medium)).lineLimit(1)
             Text([match.record.folderName,match.record.sourceLabel,match.record.isArchived ? "已归档" : match.record.dateLabel].joined(separator:" · "))
                 .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             ForEach(match.hits.prefix(limit)) { hit in hitButton(hit) }
             if match.hits.count>3 {
                 Button(limit < match.hits.count ? "显示更多 · 共 \(match.hits.count) 处" : "收起结果") {
                     limit=limit<match.hits.count ? limit+12 : 3
-                }.font(.caption).buttonStyle(.link)
+                }.font(.caption).buttonStyle(.plain)
+                    .foregroundStyle(chosen ? Color.primary : Color.indigo)
             }
         }.padding(.vertical,5)
             .accessibilityElement(children:.contain)
@@ -163,9 +165,10 @@ struct SearchResultRow: View {
                 if hit.field != .metadata {
                     Text(label).font(.caption2.weight(.medium)).foregroundStyle(.secondary)
                 }
-                highlightSearch(hit.snippet,query:hit.term ?? store.searchText).font(.caption).lineLimit(2)
+                highlightSearch(hit.snippet,query:hit.field == .metadata ? store.searchText : (hit.term ?? store.searchText),selected:chosen).font(.caption).lineLimit(2)
             }.frame(maxWidth:.infinity,alignment:.leading).contentShape(Rectangle())
-        }.buttonStyle(.borderless)
+        }.buttonStyle(.plain)
+            .multilineTextAlignment(.leading)
             .accessibilityLabel(Text(accessibility))
             .help("打开命中位置")
     }

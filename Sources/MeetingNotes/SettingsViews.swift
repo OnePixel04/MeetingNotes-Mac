@@ -31,7 +31,7 @@ struct SettingsView:View {
                             .allowsHitTesting(false)
                     }
                     Spacer()
-                    Text("会议记录 3.1.7\n开发人员：OnePixel04").font(.caption2).foregroundStyle(.tertiary).lineSpacing(4).frame(maxWidth:.infinity,alignment:.leading).padding(8)
+                    Text("会议记录 3.1.9\n开发人员：OnePixel04").font(.caption2).foregroundStyle(.tertiary).lineSpacing(4).frame(maxWidth:.infinity,alignment:.leading).padding(8)
                 }.padding(12).frame(width:176)
                 Divider()
                 ZStack {

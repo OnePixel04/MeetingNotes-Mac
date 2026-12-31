@@ -40,16 +40,37 @@ func libraryMatch(_ text: String, _ query: String) -> Range<String.Index>? {
     return text.range(of:query,options:matchOptions)
 }
 
-func highlightSearch(_ text: String, query: String) -> Text {
-    var remaining = text[...]
-    var result = Text("")
-    while !query.isEmpty,let match = remaining.range(of:query,options:matchOptions) {
-        let prefix = String(remaining[..<match.lowerBound])
-        let highlight = Text(String(remaining[match])).bold().foregroundColor(.accentColor)
-        result = Text("\(result)\(prefix)\(highlight)")
-        remaining = remaining[match.upperBound...]
+func highlightedRanges(_ text:String, query:String) -> [Range<String.Index>] {
+    var ranges = [Range<String.Index>]()
+    for term in Set(query.split(whereSeparator: { $0.isWhitespace })) {
+        var cursor = text.startIndex
+        while cursor < text.endIndex,
+              let range = text.range(of:term, options:matchOptions, range:cursor..<text.endIndex),
+              !range.isEmpty {
+            ranges.append(range)
+            cursor = range.upperBound
+        }
     }
-    return Text("\(result)\(String(remaining))")
+    var merged = [Range<String.Index>]()
+    for range in ranges.sorted(by: { $0.lowerBound < $1.lowerBound }) {
+        if let last = merged.last, last.upperBound >= range.lowerBound {
+            merged[merged.count-1] = last.lowerBound..<max(last.upperBound,range.upperBound)
+        } else { merged.append(range) }
+    }
+    return merged
+}
+
+func highlightSearch(_ text:String, query:String, selected:Bool = false) -> Text {
+    var result = Text("")
+    var cursor = text.startIndex
+    for range in highlightedRanges(text,query:query) {
+        let prefix = String(text[cursor..<range.lowerBound])
+        let match = Text(String(text[range])).bold()
+        let highlight = selected ? match.underline() : match.foregroundColor(.accentColor)
+        result = Text("\(result)\(prefix)\(highlight)")
+        cursor = range.upperBound
+    }
+    return Text("\(result)\(String(text[cursor...]))")
 }
 
 actor LibrarySearchIndex {
@@ -74,11 +95,12 @@ actor LibrarySearchIndex {
         transcripts = transcripts.filter { ids.contains($0.key) }
         minutes = minutes.filter { ids.contains($0.key) }
         var matches: [SearchMatch] = []
+        let terms = query.split(whereSeparator:{$0.isWhitespace}).map(String.init)
         for record in records {
             try Task.checkCancellation()
             var hits: [SearchHit] = []
             var score = 0
-            let terms = query.split(whereSeparator:{$0.isWhitespace}).map(String.init)
+            var seenMetadata = Set<String>()
             for term in terms {
                 let before=hits.count
                 func collect(_ text:String,_ type:SearchField,_ start:Double?=nil) {
@@ -105,6 +127,8 @@ actor LibrarySearchIndex {
                 if field == .all || field == .minutes,let text=minutesText(for:record,library:library) {collect(text,.minutes)}
                 if hits.count == before {hits=[];break}
             }
+            // Test every term first. Only identical metadata lines share one visible hit.
+            hits = hits.filter { $0.field != .metadata || seenMetadata.insert($0.snippet).inserted }
             if !hits.isEmpty { matches.append(SearchMatch(record:record,hits:hits,score:score)) }
         }
         return matches.sorted { left,right in

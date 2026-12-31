@@ -74,17 +74,12 @@ struct ContentView:View {
                 .background(RecorderMarker(anchor:recordAnchor,toolbar:false))
                 .disabled(store.panel != nil)
         }
-        // The panel's full-size shield intercepts clicks. Disabling hit testing on
-        // NavigationSplitView drops the toolbar inset in a SwiftUI Window on macOS 27.
-        .accessibilityHidden(store.panel != nil)
-        .overlay { LibraryPanelLayer() }
-        .sheet(isPresented:Binding(
-            get:{store.importPresented},
-            set:{if !$0 {store.closePanel(.importing)}}
-        )) {
-            ImportOptionsView()
-                .environmentObject(store)
-                .environment(\.closeLibraryPanel,PanelDismiss(store:store,panel:.importing))
+        // Keep the split view and toolbar inset intact while macOS owns modal interaction.
+        .sheet(item:Binding<LibraryPanel?>(
+            get:{store.panel},
+            set:{if $0 == nil, let current=store.panel { store.closePanel(current) }}
+        )) { panel in
+            LibrarySheet(panel:panel).environmentObject(store)
         }
         .sheet(item:$store.deletionCandidate) { PermanentDeleteSheet(request:$0).environmentObject(store) }
         .alert("暂时无法完成操作",isPresented:Binding(get:{store.errorMessage != nil},set:{if !$0 { store.errorMessage = nil }})) {
@@ -316,7 +311,6 @@ struct LibrarySidebar:View {
 }
 
 private struct SidebarNavRow:View {
-    @Environment(\.backgroundProminence) private var prominence
     let title:String
     let symbol:String
     let count:Int
@@ -336,7 +330,7 @@ private struct SidebarNavRow:View {
             if count > 0 {
                 Text("\(count)")
                     .font(.caption.monospacedDigit())
-                    .foregroundStyle(prominence == .increased ? Color(nsColor:.alternateSelectedControlTextColor) : Color.secondary)
+                    .foregroundStyle(.secondary)
             }
         }
         .padding(.vertical,2)
@@ -557,7 +551,7 @@ struct RecordingListColumn:View {
     private func recordRow(_ record:MeetingRecord,match:SearchMatch? = nil)->some View {
         Group {
             if let match {
-                SearchResultRow(match:match)
+                SearchResultRow(match:match,chosen:store.selectedIds.contains(record.id))
             } else {
                 RecordRow(record:record,showFolderBadge:!isInsideSpecificFolder,chosen:store.selectedIds.contains(record.id))
                     .frame(maxWidth:.infinity,alignment:.leading)
@@ -588,14 +582,15 @@ struct RecordRow:View {
     let record:MeetingRecord
     var showFolderBadge:Bool = true
     var chosen:Bool = false
-    @Environment(\.backgroundProminence) private var prominence
-    private var selected:Bool {prominence == .increased}
+    // Native List uses a colored active selection and a neutral inactive selection.
+    // Inherit the same foreground as the title for both, including multi-selection.
+    private func rowInk(_ normal:Color) -> Color { chosen ? .primary : normal }
 
     var body:some View {
         HStack(alignment:.top,spacing:9) {
             Image(systemName:record.isBusy ? "waveform.path" : "waveform")
                 .font(.system(size:13,weight:.medium))
-                .foregroundStyle(selected ? Color(nsColor:.alternateSelectedControlTextColor) : (record.isBusy ? Color.orange : Color.indigo.opacity(0.85)))
+                .foregroundStyle(rowInk(record.isBusy ? .orange : .indigo.opacity(0.85)))
                 .frame(width:18,height:18)
                 .scaleEffect(chosen ? 1.16 : 1)
                 .motion(AppMotion.selection,when:chosen)
@@ -622,12 +617,11 @@ struct RecordRow:View {
                     if showFolderBadge {
                         Text(record.folderName)
                             .font(.system(size:11)).help(record.folderName)
-                            .foregroundStyle(selected ? Color(nsColor:.alternateSelectedControlTextColor) : Color.secondary)
                             .lineLimit(1)
                     }
                 }
                 .font(.system(size:11))
-                .foregroundStyle(selected ? Color(nsColor:.alternateSelectedControlTextColor) : Color.secondary)
+                .foregroundStyle(rowInk(.secondary))
             }
             .offset(x:chosen ? 3 : 0)
             .padding(.trailing,3)
@@ -638,21 +632,23 @@ struct RecordRow:View {
 
     @ViewBuilder private var statusBadge:some View {
         if record.isBusy {
-            Text("转写中").font(.system(size:10,weight:.medium)).foregroundStyle(selected ? Color(nsColor:.alternateSelectedControlTextColor) : Color.orange).fixedSize()
-        } else if record.status == "failed" || record.status == "original_archived" {
+            Text(record.status == "queued" ? "排队中" : "转写中").font(.system(size:10,weight:.medium)).foregroundStyle(rowInk(.orange)).fixedSize()
+        } else if record.status == "original_archived" {
+            Text("待转写").font(.system(size:10)).foregroundStyle(rowInk(.secondary)).fixedSize()
+        } else if record.status == "failed" {
             Image(systemName:"exclamationmark.circle.fill")
                 .font(.system(size:11))
-                .foregroundStyle(selected ? Color(nsColor:.alternateSelectedControlTextColor) : Color.red)
+                .foregroundStyle(rowInk(.red))
                 .help("转写失败")
                 .accessibilityLabel("转写失败")
         } else if record.hasSummary {
             Image(systemName:"sparkles")
                 .font(.system(size:11))
-                .foregroundStyle(selected ? Color(nsColor:.alternateSelectedControlTextColor) : Color.indigo)
+                .foregroundStyle(rowInk(.indigo))
                 .help("已生成会议纪要")
                 .accessibilityLabel("已生成会议纪要")
         } else if record.hasTranscript {
-            Text("待纪要").font(.system(size:10)).foregroundStyle(selected ? Color(nsColor:.alternateSelectedControlTextColor) : Color.secondary).fixedSize()
+            Text("待纪要").font(.system(size:10)).foregroundStyle(rowInk(.secondary)).fixedSize()
         }
     }
 }
@@ -728,9 +724,13 @@ private struct RecordingStatusRow:View {
                 Text(record.stage).font(.callout).help(record.stage+" · 完成后自动关闭转写服务")
             } else if record.status == "failed" || record.status == "original_archived" {
                 let error=record.error ?? (record.status == "original_archived" ? "已保存录音，尚未提交转写" : "转写失败")
-                Button {details=true} label:{Label("转写异常",systemImage:"exclamationmark.triangle").foregroundStyle(.red)}
+                let pending = record.status == "original_archived"
+                Button {details=true} label:{
+                    Label(pending ? "待转写" : "转写异常",systemImage:pending ? "clock" : "exclamationmark.triangle")
+                        .foregroundStyle(pending ? Color.primary : Color.red)
+                }
                     .buttonStyle(.plain).help(error).popover(isPresented:$details) { message(error) }
-                Button("重新转写") { store.retryTranscription(record.id) }.buttonStyle(.glass)
+                Button(pending ? "开始转写" : "重新转写") { store.retryTranscription(record.id) }.buttonStyle(.glass)
             } else if let warning {
                 let partial=transcript?.truncated == true
                 Button {details=true} label:{

@@ -70,7 +70,8 @@ extension View {
     }
 }
 
-enum LibraryPanel: Equatable {
+enum LibraryPanel: Identifiable, Hashable {
+    var id:Self { self }
     case importing, folder, title, tags, rule, tasks, segment, names, speaker, minutes
 }
 
@@ -87,15 +88,6 @@ extension LibraryStore {
         if speakerToRename != nil {return .speaker}
         if minutesDraft != nil {return .minutes}
         return nil
-    }
-
-    func captureOrigin() {
-        panelPoint=nil
-        guard let canvas=panelAnchor.canvas, let window=canvas.window,
-              let event=NSApp.currentEvent, event.window === window,
-              [.leftMouseUp,.leftMouseDown,.rightMouseUp,.rightMouseDown].contains(event.type) else {return}
-        let local=canvas.convert(event.locationInWindow,from:nil)
-        panelPoint=CGPoint(x:local.x,y:canvas.isFlipped ? local.y : canvas.bounds.height-local.y)
     }
 
     func closePanel(_ current:LibraryPanel) {
@@ -128,14 +120,18 @@ extension EnvironmentValues {
     @Entry var closeLibraryPanel = PanelDismiss()
 }
 
-struct LibraryPanelLayer:View {
-    @EnvironmentObject var store:LibraryStore
-    @Environment(\.accessibilityReduceMotion) var reduced
-    @Environment(\.accessibilityReduceTransparency) var opaque
+struct LibrarySheet:View {
+    @EnvironmentObject private var store:LibraryStore
+    let panel:LibraryPanel
 
-    @ViewBuilder func editor(_ current:LibraryPanel) -> some View {
-        switch current {
-        case .importing: EmptyView() // presented by the native sheet
+    var body:some View {
+        editor
+            .environment(\.closeLibraryPanel,PanelDismiss(store:store,panel:panel))
+    }
+
+    @ViewBuilder private var editor:some View {
+        switch panel {
+        case .importing: ImportOptionsView()
         case .folder: if let item=store.folderEditor {FolderEditor(request:item)}
         case .title: if let item=store.titleEditor {RecordingTitleEditor(record:item)}
         case .tags: if let item=store.tagEditor {TagEditor(record:item)}
@@ -146,51 +142,5 @@ struct LibraryPanelLayer:View {
         case .speaker: if let item=store.speakerToRename {SpeakerNameEditor(target:item)}
         case .minutes: if let text=store.minutesDraft {MinutesEditor(text:text)}
         }
-    }
-
-    private var overlayPanel:LibraryPanel? {
-        store.panel == .importing ? nil : store.panel
-    }
-    func transition(_ current:LibraryPanel,size:CGSize)->AnyTransition {
-        if reduced {return .identity}
-        let center=CGPoint(x:size.width/2,y:size.height/2)
-        let origin=store.panelPoint ?? center
-        let scale:CGFloat = origin == center ? 0.94 : 0.075
-        return AnyTransition.scale(scale:scale)
-            .combined(with:.offset(x:origin.x-center.x,y:origin.y-center.y))
-            .combined(with:.opacity)
-    }
-
-    @ViewBuilder private func surface(_ current:LibraryPanel) -> some View {
-        let shape=RoundedRectangle(cornerRadius:24,style:.continuous)
-        let content=editor(current)
-            .environment(\.closeLibraryPanel,PanelDismiss(store:store,panel:current))
-            .clipShape(shape)
-        content.background {
-            if opaque {shape.fill(Color(nsColor:.windowBackgroundColor))}
-            else {Color.clear.glassEffect(.regular,in:shape)}
-        }
-    }
-
-    var body:some View {
-        GeometryReader { proxy in
-            let size=proxy.size
-            ZStack {
-                Color.black.opacity(overlayPanel == nil ? 0 : 0.105)
-                    .ignoresSafeArea(.container,edges:.top)
-                    .contentShape(Rectangle()).onTapGesture {}
-                    .accessibilityHidden(true)
-                if let current=overlayPanel {
-                    surface(current)
-                        .accessibilityAddTraits(.isModal)
-                        .frame(width:size.width,height:size.height)
-                        .transition(transition(current,size:size))
-                        .zIndex(1)
-                }
-            }
-            .animation(reduced ? nil : (overlayPanel == nil ? AppMotion.dismiss : AppMotion.present),value:overlayPanel)
-        }
-        .background(RecorderMarker(anchor:store.panelAnchor,toolbar:false))
-        .allowsHitTesting(overlayPanel != nil)
     }
 }

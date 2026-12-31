@@ -304,9 +304,9 @@ struct SpeakerNameEditor:View {
                 Spacer();Button("取消",role:.cancel) { dismiss() }.keyboardShortcut(.cancelAction).disabled(saving)
                 Button("保存",action:save).buttonStyle(.glassProminent).keyboardShortcut(.defaultAction).disabled(saving)
             }
-        }.padding(26).frame(width:410)
+        }.padding(26).frame(width:410).interactiveDismissDisabled(saving)
             .onAppear { name = target.name == target.key ? "" : target.name }
-            .task {try? await Task.sleep(for:.milliseconds(470));if !Task.isCancelled {nameFocused=true}}
+            .task {await Task.yield();if !Task.isCancelled {nameFocused=true}}
     }
     private func save() {
         guard !saving else { return };saving = true;error = nil
@@ -322,28 +322,62 @@ struct SpeakerEditor:View {
     let record:MeetingRecord
     @State private var title = ""
     @State private var names:[String:String] = [:]
+    @State private var saving = false
+    @State private var failure:String?
+    private var fields:some View {
+        Form {
+            TextField("会议标题",text:$title)
+            ForEach(record.speakers,id:\.self) { key in
+                TextField(key,text:Binding(get:{names[key] ?? ""},set:{names[key] = $0}))
+            }
+        }
+    }
     var body:some View {
         VStack(alignment:.leading,spacing:20) {
             Text("标题与发言人").font(.title2.weight(.semibold))
-            Form {
-                TextField("会议标题",text:$title)
-                ForEach(record.speakers,id:\.self) { key in TextField(key,text:Binding(get:{names[key] ?? ""},set:{names[key] = $0})) }
-            }
+            if record.speakers.count > 8 {
+                ScrollView { fields.padding(4) }.frame(height:300)
+            } else { fields }
             Text("姓名只更新显示标签，保留原始逐字稿和录音。").font(.caption).foregroundStyle(.secondary)
-            HStack { Spacer();Button("取消",role:.cancel) { dismiss() }.keyboardShortcut(.cancelAction);Button("保存") { Task { await store.renameSpeakers(names,title:title);dismiss() } }.buttonStyle(.glassProminent) }
-        }.padding(26).frame(width:490).onAppear { title = record.title;names = record.speakerNames }
+            if let failure {Text(failure).foregroundStyle(.red).lineLimit(3).textSelection(.enabled)}
+            HStack {
+                Spacer()
+                Button("取消",role:.cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("保存") {
+                    saving=true
+                    Task {
+                        do { try await store.renameSpeakers(names,title:title,archiveId:record.id);dismiss() }
+                        catch {failure=error.localizedDescription;saving=false}
+                    }
+                }.buttonStyle(.glassProminent)
+            }
+        }.padding(26).frame(width:490).disabled(saving).interactiveDismissDisabled(saving).onAppear { title = record.title;names = record.speakerNames }
     }
 }
 struct MinutesEditor:View {
     @EnvironmentObject var store:LibraryStore
     @Environment(\.closeLibraryPanel) var dismiss
     @State var text:String
+    @State private var saving=false
+    @State private var failure:String?
+    @State private var originalJob:String?
     var body:some View {
         VStack(spacing:16) {
             HStack { Text("编辑会议纪要").font(.title2.weight(.semibold));Spacer();Text("保存为新版本").font(.caption).foregroundStyle(.secondary) }
             TextEditor(text:$text).font(.system(size:14,design:.monospaced)).padding(10).background(.quaternary.opacity(0.2),in:RoundedRectangle(cornerRadius:12))
-            HStack { Spacer();Button("取消",role:.cancel) { dismiss() }.keyboardShortcut(.cancelAction);Button("保存新版本") { Task { await store.saveMinutes(text);dismiss() } }.buttonStyle(.glassProminent).disabled(text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty) }
-        }.padding(24).frame(width:760,height:600)
+            if let failure {Text(failure).foregroundStyle(.red).lineLimit(3).textSelection(.enabled)}
+            HStack {
+                Spacer()
+                Button("取消",role:.cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("保存新版本") {
+                    saving=true
+                    Task {
+                        do { try await store.saveMinutes(text,job:originalJob);dismiss() }
+                        catch {failure=error.localizedDescription;saving=false}
+                    }
+                }.buttonStyle(.glassProminent).disabled(text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+            }
+        }.padding(24).frame(width:760,height:600).onAppear {originalJob=store.detail?.record.jobId}.disabled(saving).interactiveDismissDisabled(saving)
     }
 }
 
@@ -400,6 +434,6 @@ struct RecordingTitleEditor: View {
                     .disabled(saving || warning != nil || title == record.title)
             }
         }.padding(24).frame(width:440).interactiveDismissDisabled(saving)
-            .task {try? await Task.sleep(for:.milliseconds(470));if !Task.isCancelled {focused=true}}
+            .task {await Task.yield();if !Task.isCancelled {focused=true}}
     }
 }
